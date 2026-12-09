@@ -3,6 +3,7 @@ import { exportPKCS8, exportSPKI, generateKeyPair, SignJWT } from 'jose'
 import { parseJsonObject } from '~/composables/useJwt'
 import {
   encodeRandomBytes,
+  passwordEntropy,
   passwordGroups,
   randomBytes,
   randomPassword,
@@ -55,7 +56,14 @@ const jwtAlgorithm = ref<keyof typeof jwtAlgorithms>('HS256')
 const jwtBytes = ref(32)
 const jwtLifetime = ref(3600)
 const payload = ref('{\n  "sub": "example-user"\n}')
-const results = ref<{ label: string, value: string }[]>([])
+const results = ref<{ label: string, value: string, entropy?: number }[]>([])
+const strengthLevels = ['Weak', 'Fair', 'Strong', 'Very strong'] as const
+const passwordStrength = computed(() => {
+  const entropy = results.value[0]?.entropy
+  if (entropy === undefined) return null
+  const level = entropy < 50 ? 1 : entropy < 70 ? 2 : entropy < 100 ? 3 : 4
+  return { entropy, level, label: strengthLevels[level - 1] }
+})
 const copyTarget = computed(() => {
   if (results.value.length === 1) return { result: results.value[0]!, label: 'Copy value' }
   if (active.value === 'credentials' && results.value.length === 3) {
@@ -114,9 +122,12 @@ async function generate() {
 
   try {
     switch (active.value) {
-      case 'password':
-        results.value = [{ label: 'Password', value: randomPassword(passwordLength.value, selectedGroups.value, excludeSimilar.value) }]
+      case 'password': {
+        const value = randomPassword(passwordLength.value, selectedGroups.value, excludeSimilar.value)
+        const entropy = passwordEntropy(value.length, selectedGroups.value, excludeSimilar.value)
+        results.value = [{ label: 'Password', value, entropy }]
         break
+      }
       case 'secret':
         results.value = [{ label: 'Key or token', value: encodeRandomBytes(randomBytes(byteCount.value), encoding.value) }]
         break
@@ -186,10 +197,7 @@ async function generate() {
             <p class="hint-text">{{ current.description }}</p>
 
             <template v-if="active === 'password'">
-              <label class="field-label">
-                Length (characters)
-                <input v-model.number="passwordLength" class="field-input" type="number" min="12" max="256" required>
-              </label>
+              <GeneratorLengthInput v-model="passwordLength" label="Length (characters)" :min="12" :max="256" />
               <fieldset class="generator-options">
                 <legend class="field-label">Character sets</legend>
                 <label v-for="group in passwordGroups" :key="group.id">
@@ -204,10 +212,7 @@ async function generate() {
             </template>
 
             <template v-if="active === 'secret'">
-              <label class="field-label">
-                Size (bytes)
-                <input v-model.number="byteCount" class="field-input" type="number" min="1" max="4096" required>
-              </label>
+              <GeneratorLengthInput v-model="byteCount" label="Size (bytes)" :min="1" :max="4096" />
               <div class="card-actions" aria-label="Common byte sizes">
                 <button
                   v-for="size in [16, 24, 32, 48, 64]"
@@ -241,10 +246,12 @@ async function generate() {
                   <input v-model="field.name" class="field-input" maxlength="64" required>
                 </label>
                 <div class="credential-size">
-                  <label class="field-label">
-                    Size (bytes)
-                    <input v-model.number="field.bytes" class="field-input" type="number" :min="field.minimum" max="4096" required>
-                  </label>
+                  <GeneratorLengthInput
+                    v-model="field.bytes"
+                    :label="index === 0 ? 'ID size (bytes)' : 'Secret size (bytes)'"
+                    :min="field.minimum"
+                    :max="4096"
+                  />
                   <label class="field-label">
                     Encoding
                     <select v-model="field.encoding" class="field-select">
@@ -293,10 +300,7 @@ async function generate() {
                   <option v-for="(_, algorithm) in jwtAlgorithms" :key="algorithm">{{ algorithm }}</option>
                 </select>
               </label>
-              <label class="field-label">
-                Signing secret (bytes)
-                <input v-model.number="jwtBytes" class="field-input" type="number" :min="jwtAlgorithms[jwtAlgorithm]" max="4096" required>
-              </label>
+              <GeneratorLengthInput v-model="jwtBytes" label="Signing secret (bytes)" :min="jwtAlgorithms[jwtAlgorithm]" :max="4096" />
               <label class="field-label">
                 Expires in
                 <select v-model.number="jwtLifetime" class="field-select">
@@ -339,6 +343,15 @@ async function generate() {
           <p class="hint-text" role="status">
             {{ busy ? 'Generating…' : results.length ? 'Focus a value to select it for manual copying.' : 'Your generated values will appear here.' }}
           </p>
+          <div v-if="passwordStrength" class="password-strength" :data-level="passwordStrength.level" role="status">
+            <div class="password-strength-label">
+              <span>Password strength</span>
+              <strong>{{ passwordStrength.label }} · {{ passwordStrength.entropy }} bits estimated</strong>
+            </div>
+            <div class="password-strength-bar" aria-hidden="true">
+              <span v-for="step in 4" :key="step" :class="{ filled: step <= passwordStrength.level }" />
+            </div>
+          </div>
           <div v-for="(result, index) in results" :key="index" class="generator-result">
             <div class="generator-result-header">
               <label class="field-label" :for="`generated-value-${index}`">{{ result.label }}</label>
@@ -425,13 +438,8 @@ fieldset {
 
 .credential-size {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.65rem;
-}
-
-.credential-size .field-input {
-  min-width: 0;
-  width: 100%;
 }
 
 .generator-options legend {
@@ -482,6 +490,48 @@ fieldset {
 .generator-copy-primary:not(.copy-btn--copied):not(:disabled):hover {
   border-color: var(--accent-hover);
   color: var(--accent-hover);
+}
+
+.password-strength {
+  --strength-color: var(--success);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.password-strength[data-level='1'] {
+  --strength-color: var(--danger);
+}
+
+.password-strength[data-level='2'] {
+  --strength-color: var(--warning);
+}
+
+.password-strength[data-level='4'] {
+  --strength-color: var(--accent);
+}
+
+.password-strength-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.password-strength-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+}
+
+.password-strength-bar span {
+  height: 0.35rem;
+  border-radius: 1rem;
+  background: var(--surface-3);
+}
+
+.password-strength-bar .filled {
+  background: var(--strength-color);
 }
 
 .generator-value {

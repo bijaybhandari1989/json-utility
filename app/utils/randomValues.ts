@@ -31,9 +31,7 @@ export function randomPassword(length: number, selected: PasswordGroup[], exclud
     throw new Error('Enter a password length from 12 to 256 characters.')
   }
 
-  const groups = passwordGroups
-    .filter(group => selected.includes(group.id))
-    .map(group => excludeSimilar ? group.characters.replace(/[Il1O0o]/g, '') : group.characters)
+  const groups = getPasswordAlphabets(selected, excludeSimilar)
   if (!groups.length) throw new Error('Select at least one character set.')
 
   const alphabet = groups.join('')
@@ -51,4 +49,32 @@ export function randomPassword(length: number, selected: PasswordGroup[], exclud
       return password
     }
   }
+}
+
+
+function getPasswordAlphabets(selected: PasswordGroup[], excludeSimilar: boolean): string[] {
+  return passwordGroups
+    .filter(group => selected.includes(group.id))
+    .map(group => excludeSimilar ? group.characters.replace(/[Il1O0o]/g, '') : group.characters)
+}
+
+export function passwordEntropy(length: number, selected: PasswordGroup[], excludeSimilar: boolean): number {
+  const groups = getPasswordAlphabets(selected, excludeSimilar)
+  const alphabetSize = groups.join('').length
+  let validCount = 0n
+
+  // Inclusion-exclusion counts passwords that contain every selected group.
+  for (let mask = 0; mask < (1 << groups.length); mask++) {
+    let remaining = alphabetSize
+    let sign = 1n
+    groups.forEach((group, index) => {
+      if (mask & (1 << index)) {
+        remaining -= group.length
+        sign = -sign
+      }
+    })
+    validCount += sign * BigInt(remaining) ** BigInt(length)
+  }
+
+  return validCount > 0n ? validCount.toString(2).length - 1 : 0
 }
