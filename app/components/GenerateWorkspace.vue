@@ -12,12 +12,12 @@ import {
 } from '~/utils/randomValues'
 
 const generators = [
-  { id: 'password', label: 'Password', description: 'Create a password with the character sets you choose.' },
-  { id: 'secret', label: 'Key or token', description: 'Generate random bytes for shared secrets, API tokens, and encryption keys.' },
-  { id: 'credentials', label: 'Credential pair', description: 'Generate an ID and a secret with separate sizes, encodings, and prefixes.' },
-  { id: 'keypair', label: 'Key pair', description: 'Export a private PKCS#8 key and a public SPKI key in PEM format.' },
-  { id: 'jwt', label: 'Signed JWT', description: 'Sign a JSON payload with a fresh HMAC secret and get both values.' },
-  { id: 'uuid', label: 'UUID', description: 'Generate a random version 4 UUID.' },
+  { id: 'password', label: 'Password', description: 'Create a password with the character sets you choose.', icon: 'M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm3 4v2m4-2v2m4-2v2' },
+  { id: 'secret', label: 'Key or token', description: 'Generate random bytes for shared secrets, API tokens, and encryption keys.', icon: 'M14 10a4 4 0 1 0-4 4h2v3h3v3h4v-4l-5-6Z' },
+  { id: 'credentials', label: 'Credential pair', description: 'Generate an ID and a secret with separate sizes, encodings, and prefixes.', icon: 'M4 7h16v11H4zM8 11h2m-2 3h3m3-2h3' },
+  { id: 'keypair', label: 'Key pair', description: 'Export a private PKCS#8 key and a public SPKI key in PEM format.', icon: 'M7 13a4 4 0 1 1 3.5-2L15 16v3h-3l-1-1m4-10a3 3 0 1 1 2 3l3 3' },
+  { id: 'jwt', label: 'Signed JWT', description: 'Sign a JSON payload with a fresh HMAC secret and get both values.', icon: 'M8 5H6a2 2 0 0 0-2 2v3l-2 2 2 2v3a2 2 0 0 0 2 2h2m8-14h2a2 2 0 0 1 2 2v3l2 2-2 2v3a2 2 0 0 1-2 2h-2' },
+  { id: 'uuid', label: 'UUID', description: 'Generate a random version 4 UUID.', icon: 'M5 9h14M5 15h14M10 5 8 19m8-14-2 14' },
 ] as const
 
 const active = ref<typeof generators[number]['id']>('password')
@@ -178,24 +178,45 @@ async function generate() {
 
 <template>
   <section aria-labelledby="generator-title" class="generator">
-    <div class="generator-intro">
-      <h2 id="generator-title">Password & key generator</h2>
-      <p>Generate passwords, keys, and tokens locally in your browser.</p>
+    <header class="generator-intro">
+      <div>
+        <h2 id="generator-title">Password & key generator</h2>
+        <p>Generate passwords, keys, and tokens with browser cryptography.</p>
+      </div>
+      <p class="generator-local">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="10" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2" stroke-linecap="round" />
+        </svg>
+        Runs locally
+      </p>
+    </header>
+
+    <div class="generator-picker" role="group" aria-label="Generator type">
+      <button
+        v-for="option in generators"
+        :key="option.id"
+        type="button"
+        class="generator-tool"
+        :aria-pressed="active === option.id"
+        :disabled="busy"
+        @click="active = option.id"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path :d="option.icon" />
+        </svg>
+        {{ option.label }}
+      </button>
     </div>
 
     <div class="generator-grid">
-      <div class="card">
-        <div class="card-header"><h3 class="card-title">Generator settings</h3></div>
-        <form class="card-body generator-fields" @submit.prevent="generate">
+      <div class="generator-panel settings-panel">
+        <div class="generator-panel-header">
+          <h3>{{ current.label }}</h3>
+          <p>{{ current.description }}</p>
+        </div>
+        <form class="generator-panel-body generator-fields" @submit.prevent="generate">
           <fieldset class="generator-fields" :disabled="busy">
-            <label class="field-label">
-              Generator type
-              <select v-model="active" class="field-select">
-                <option v-for="option in generators" :key="option.id" :value="option.id">{{ option.label }}</option>
-              </select>
-            </label>
-            <p class="hint-text">{{ current.description }}</p>
-
             <template v-if="active === 'password'">
               <GeneratorLengthInput v-model="passwordLength" label="Length (characters)" :min="12" :max="256" />
               <fieldset class="generator-options">
@@ -317,17 +338,20 @@ async function generate() {
               <p class="hint-text">Generation sets the issued-at, expiration, and token ID claims (iat, exp, jti).</p>
             </template>
 
-            <button type="submit" class="btn btn-primary" :disabled="busy">
+            <button type="submit" class="btn generator-submit" :disabled="busy">
               {{ busy ? 'Generating…' : 'Generate' }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12h15m-6-6 6 6-6 6" />
+              </svg>
             </button>
           </fieldset>
           <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
         </form>
       </div>
 
-      <div class="card" :aria-busy="busy">
-        <div class="card-header">
-          <h3 class="card-title">Output</h3>
+      <section class="generator-panel result-panel" aria-labelledby="generator-output" :aria-busy="busy">
+        <div class="generator-panel-header result-panel-header">
+          <h3 id="generator-output">Generated output</h3>
           <div v-if="results.length" class="card-actions">
             <CopyButton
               v-if="copyTarget"
@@ -339,10 +363,14 @@ async function generate() {
             <button type="button" class="btn btn-sm btn-ghost" @click="results = []">Clear</button>
           </div>
         </div>
-        <div class="card-body generator-fields">
-          <p class="hint-text" role="status">
-            {{ busy ? 'Generating…' : results.length ? 'Focus a value to select it for manual copying.' : 'Your generated values will appear here.' }}
-          </p>
+        <div class="generator-panel-body generator-fields">
+          <div v-if="!results.length" class="generator-empty" role="status">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="8" width="38" height="32" rx="7" />
+              <path d="M5 17h38M12 12.5h.1m4 0h.1m4 0h.1M16 24l4 4-4 4m9 0h7" />
+            </svg>
+            <p>{{ busy ? 'Generating…' : 'Your generated values will appear here.' }}</p>
+          </div>
           <div v-if="passwordStrength" class="password-strength" :data-level="passwordStrength.level" role="status">
             <div class="password-strength-label">
               <span>Password strength</span>
@@ -367,46 +395,165 @@ async function generate() {
               :id="`generated-value-${index}`"
               :value="result.value"
               class="field-input generator-value"
-              :rows="active === 'keypair' ? 6 : 3"
+              :rows="active === 'keypair' ? 6 : active === 'password' || active === 'uuid' ? 2 : 3"
               readonly
               spellcheck="false"
               @focus="selectValue"
             />
           </div>
           <p v-if="active === 'jwt' && results.length" class="hint-text">Use Base64 as the secret format when verifying this JWT.</p>
+          <p v-if="results.length" class="hint-text">Focus an output field to select the full value for manual copying.</p>
         </div>
-      </div>
+      </section>
     </div>
   </section>
 </template>
 
 <style scoped>
+.generator {
+  --generator-accent: #087565;
+  --generator-tint: #e3f5ef;
+}
+
+.dark .generator {
+  --generator-accent: #78dec4;
+  --generator-tint: #173b38;
+}
+
 .generator-intro {
-  margin-bottom: var(--stack-gap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(ellipse at top right, var(--generator-tint), transparent 72%), var(--surface);
 }
 
-.generator-intro h2,
-.card-title,
-.hint-text {
+.generator-intro h2 {
   margin: 0;
+  font-size: clamp(1.55rem, 3.5vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.05em;
 }
 
-.generator-intro p {
-  margin: 0.25rem 0 0;
+.generator-intro p,
+.generator-panel-header p {
+  margin: 0.45rem 0 0;
   color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.generator-intro .generator-local {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--generator-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.generator-local svg,
+.generator-submit svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.generator-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.generator-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.generator-tool svg {
+  flex: 0 0 1.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.generator-tool:hover:not(:disabled),
+.generator [aria-pressed='true'] {
+  border-color: var(--generator-accent);
+  background: var(--generator-tint);
+  color: var(--generator-accent);
+}
+
+.generator-tool:focus-visible,
+.generator-submit:focus-visible {
+  outline: 2px solid var(--generator-accent);
+  outline-offset: 3px;
+}
+
+.generator-tool:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 .generator-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: start;
-  gap: var(--stack-gap);
+  gap: 1rem;
+}
+
+.generator-panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.generator-panel-header,
+.generator-panel-body {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+}
+
+.generator-panel-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.generator-panel-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
 }
 
 .generator-fields,
 .generator-result {
   display: grid;
-  gap: 0.85rem;
+  gap: 1rem;
+}
+
+.settings-panel :deep(.field-label),
+.result-panel .field-label {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.settings-panel :deep(input[type='range']) {
+  accent-color: var(--generator-accent);
 }
 
 fieldset {
@@ -419,20 +566,49 @@ fieldset {
 .generator-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: 0.45rem;
+}
+
+.generator-options legend {
+  margin-bottom: 0.45rem;
+}
+
+.generator-options label,
+.generator-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.generator-options label {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.generator-options label:has(input:checked) {
+  border-color: color-mix(in srgb, var(--generator-accent) 35%, var(--border));
+  background: var(--generator-tint);
+}
+
+.generator input[type='checkbox'] {
+  accent-color: var(--generator-accent);
 }
 
 .credential-field {
   display: grid;
-  gap: 0.65rem;
+  gap: 0.7rem;
   padding: 0.75rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
 .credential-field legend {
   padding: 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
@@ -442,60 +618,103 @@ fieldset {
   gap: 0.65rem;
 }
 
-.generator-options legend {
-  margin-bottom: 0.35rem;
+.generator-submit {
+  justify-content: space-between;
+  min-height: 2.85rem;
+  margin-top: 0.25rem;
+  border-color: transparent;
+  background: #087565;
+  color: white;
+  font-weight: 650;
 }
 
-.generator-options label,
-.generator-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.875rem;
+.generator-submit:hover:not(:disabled) {
+  border-color: transparent;
+  background: #095c50;
+  color: white;
 }
 
-.generator input[type='checkbox'] {
-  accent-color: var(--accent);
+.result-panel {
+  --border: #29423e;
+  --border-strong: #49625a;
+  --surface: #142b27;
+  --surface-2: #213c36;
+  --surface-3: #34524a;
+  --editor-bg: #10231f;
+  --editor-fg: #dcf9ef;
+  --text: #e5f5ef;
+  --text-muted: #a7c3b8;
+  --accent: #94efd3;
+  --accent-soft: #244e44;
+  --success: #8ee3b5;
+  --success-soft: #214c3a;
+  --warning: #f5ca75;
+  --danger: #ffa298;
+  color: var(--text);
 }
 
-.generator-fields .btn-primary {
-  justify-self: start;
-}
-
-.generator [aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
+.result-panel-header,
 .generator-result-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.45rem;
+}
+
+.generator-empty {
+  display: grid;
+  min-height: 14rem;
+  place-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.generator-empty svg {
+  width: 2.65rem;
+  height: 2.65rem;
+  color: var(--accent);
+}
+
+.generator-empty p,
+.hint-text {
+  margin: 0;
+}
+
+.generator-result {
+  gap: 0.35rem;
 }
 
 .generator-copy {
-  min-height: 2.5rem;
+  min-height: 2.4rem;
 }
 
 .generator-copy-primary:not(.copy-btn--copied):not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  border-color: #9de8d2;
+  background: #9de8d2;
+  color: #132d27;
+  font-weight: 650;
 }
 
 .generator-copy-primary:not(.copy-btn--copied):not(:disabled):hover {
-  border-color: var(--accent-hover);
-  color: var(--accent-hover);
+  border-color: #c4f6e7;
+  background: #c4f6e7;
+  color: #132d27;
 }
 
 .password-strength {
   --strength-color: var(--success);
   display: grid;
-  gap: 0.35rem;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
 .password-strength[data-level='1'] {
@@ -515,7 +734,11 @@ fieldset {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+}
+
+.password-strength-label strong {
+  color: var(--strength-color);
 }
 
 .password-strength-bar {
@@ -525,7 +748,7 @@ fieldset {
 }
 
 .password-strength-bar span {
-  height: 0.35rem;
+  height: 0.3rem;
   border-radius: 1rem;
   background: var(--surface-3);
 }
@@ -541,9 +764,30 @@ fieldset {
   font: 0.85rem/1.5 var(--font-mono);
 }
 
-@media (max-width: 720px) {
+.result-panel .generator-value {
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 850px) {
+  .generator-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
   .generator-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-empty {
+    min-height: 8rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .generator-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>
