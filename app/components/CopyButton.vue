@@ -4,6 +4,7 @@ const props = withDefaults(
     text: string
     label?: string
     disabled?: boolean
+    accessibleLabel?: string
     /** Icon-only control for tight toolbars */
     iconOnly?: boolean
   }>(),
@@ -15,7 +16,10 @@ const props = withDefaults(
 )
 
 const copied = ref(false)
-const { copy, isSupported } = useClipboard()
+const failed = ref(false)
+const isSupported = useSupported(() => typeof navigator !== 'undefined'
+  && typeof navigator.clipboard?.writeText === 'function')
+const feedback = computed(() => failed.value ? 'Copy failed' : copied.value ? 'Copied' : props.label)
 
 const isDisabled = computed(
   () => props.disabled || !props.text?.trim() || !isSupported.value,
@@ -23,19 +27,27 @@ const isDisabled = computed(
 
 const ariaLabel = computed(() => {
   if (!isSupported.value) return 'Clipboard not supported'
+  if (failed.value) return 'Copy failed. Select and copy the value manually.'
   if (copied.value) return 'Copied to clipboard'
-  return props.iconOnly ? `Copy ${props.label}` : undefined
+  return props.accessibleLabel ?? (props.iconOnly ? `Copy ${props.label}` : undefined)
 })
 
 let resetTimer: ReturnType<typeof setTimeout> | undefined
 
 async function onCopy() {
   if (isDisabled.value) return
-  await copy(props.text)
-  copied.value = true
   if (resetTimer) clearTimeout(resetTimer)
+  copied.value = false
+  failed.value = false
+  try {
+    await navigator.clipboard.writeText(props.text)
+    copied.value = true
+  } catch {
+    failed.value = true
+  }
   resetTimer = setTimeout(() => {
     copied.value = false
+    failed.value = false
   }, 1800)
 }
 
@@ -56,9 +68,11 @@ onUnmounted(() => {
     :aria-label="ariaLabel"
     :title="
       isSupported
-        ? copied
-          ? 'Copied'
-          : 'Copy to clipboard'
+        ? failed
+          ? 'Clipboard access failed'
+          : copied
+            ? 'Copied'
+            : 'Copy to clipboard'
         : 'Clipboard not supported'
     "
     @click="onCopy"
@@ -94,14 +108,8 @@ onUnmounted(() => {
         </svg>
       </Transition>
     </span>
-    <Transition v-if="!iconOnly" name="copy-label" mode="out-in">
-      <span :key="copied ? 'copied' : 'copy'" class="copy-btn__label">
-        {{ copied ? 'Copied' : label }}
-      </span>
-    </Transition>
-    <span v-if="iconOnly" class="sr-only">
-      {{ copied ? 'Copied' : label }}
-    </span>
+    <span v-if="!iconOnly" class="copy-btn__label" aria-live="polite">{{ feedback }}</span>
+    <span v-else class="sr-only" aria-live="polite">{{ feedback }}</span>
   </button>
 </template>
 

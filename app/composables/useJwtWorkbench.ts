@@ -21,7 +21,7 @@ import {
   getSampleKeyMaterial,
 } from '~/constants/jwtSamples'
 
-export type AppTab = 'encode' | 'decode' | 'format'
+export type AppTab = 'encode' | 'decode' | 'format' | 'generate'
 
 function createWorkbench() {
   const activeTab = ref<AppTab>('decode')
@@ -250,7 +250,7 @@ function createWorkbench() {
   })
 
   watch(activeTab, (tab) => {
-    if (tab === 'format') return
+    if (tab === 'format' || tab === 'generate') return
 
     if (isAsymmetricAlgorithm(algorithm.value)) {
       const key = getSampleKeyMaterial(

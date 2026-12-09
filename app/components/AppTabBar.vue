@@ -13,6 +13,7 @@ const tabs: { id: AppTab; label: string }[] = [
   { id: 'decode', label: 'Decode JWT' },
   { id: 'encode', label: 'Encode JWT' },
   { id: 'format', label: 'Format JSON' },
+  { id: 'generate', label: 'Generate' },
 ]
 
 function selectTab(id: AppTab) {
@@ -54,6 +55,17 @@ function selectTab(id: AppTab) {
         aria-hidden="true"
       >
         <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <svg
+        v-else-if="tab.id === 'generate'"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="8" cy="10" r="4" />
+        <path d="m11 13 8 8m-4-4 3-3m-1 5 3-3" stroke-linecap="round" />
       </svg>
       <svg
         v-else

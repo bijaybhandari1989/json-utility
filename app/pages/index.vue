@@ -23,6 +23,7 @@ const { activeTab } = useJwtWorkbench()
       <DecodeWorkspace v-show="activeTab === 'decode'" />
       <EncodeWorkspace v-show="activeTab === 'encode'" />
       <FormatWorkspace v-show="activeTab === 'format'" />
+      <GenerateWorkspace v-if="activeTab === 'generate'" />
     </div>
   </div>
 </template>
