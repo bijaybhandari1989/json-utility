@@ -5,6 +5,7 @@ import { JSON_FORMAT_OPTIONS, formatJsonValue } from '~/utils/jsonFormat'
 
 const jsonInput = ref(SAMPLE_JSON)
 const style = ref<JsonFormatStyle>('pretty')
+const view = ref<'text' | 'tree'>('text')
 
 const formatted = computed(() => formatJsonValue(jsonInput.value, style.value))
 
@@ -16,6 +17,10 @@ const canCopy = computed(
 const hasOutput = computed(
   () => hasInput.value && !formatted.value.error,
 )
+
+watch(style, () => {
+  if (formatted.value.option.collapse === 'collapsed') view.value = 'tree'
+})
 
 function loadSample() {
   jsonInput.value = SAMPLE_JSON
@@ -79,9 +84,10 @@ function clearAll() {
           </div>
         </div>
         <div class="card-body format-output-body">
-          <p v-if="formatted.option" class="hint-text format-style-hint">
-            {{ formatted.option.description }}
-          </p>
+          <div v-if="hasOutput" class="format-view" role="group" aria-label="Output view">
+            <button type="button" :aria-pressed="view === 'text'" @click="view = 'text'">Text</button>
+            <button type="button" :aria-pressed="view === 'tree'" @click="view = 'tree'">Tree</button>
+          </div>
           <p v-if="!hasInput" class="hint-text empty-hint">
             Paste JSON to see formatted output.
           </p>
@@ -89,16 +95,9 @@ function clearAll() {
             {{ formatted.error }}
           </p>
           <template v-else-if="hasOutput">
-            <pre
-              v-if="formatted.option.showMinifiedPreview"
-              class="json-minified-preview"
-            >{{ formatted.text }}</pre>
-            <pre
-              v-if="formatted.option.showFormattedPreview"
-              class="json-formatted-preview"
-            >{{ formatted.text }}</pre>
+            <pre v-if="view === 'text'" class="json-formatted-preview">{{ formatted.text }}</pre>
             <CollapsibleJsonViewer
-              v-if="formatted.data !== null"
+              v-else
               :key="style"
               :data="formatted.data"
               :collapse-default="formatted.option.collapse"
@@ -148,29 +147,31 @@ function clearAll() {
   max-width: min(15rem, 55vw);
 }
 
-.format-style-hint {
-  margin: 0;
+.format-view {
+  display: flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.format-view button {
+  min-height: 2rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.format-view button[aria-pressed='true'] {
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .empty-hint {
   margin: 0;
-}
-
-.json-minified-preview {
-  margin: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background-color: var(--editor-bg);
-  color: var(--editor-fg);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-all;
-  flex-shrink: 0;
-  max-height: 5rem;
-  overflow: auto;
 }
 
 .json-formatted-preview {
@@ -185,8 +186,8 @@ function clearAll() {
   line-height: 1.45;
   white-space: pre;
   overflow: auto;
-  flex-shrink: 0;
-  max-height: 10rem;
+  flex: 1;
+  max-height: 72vh;
   tab-size: 4;
 }
 </style>

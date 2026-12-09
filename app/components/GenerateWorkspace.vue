@@ -410,7 +410,7 @@ async function generate() {
 
 <style scoped>
 .generator > .tool-heading {
-  margin-bottom: 1.15rem;
+  margin-bottom: 0.6rem;
 }
 
 .generator-panel-header p {
@@ -438,7 +438,7 @@ async function generate() {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.55rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.6rem;
 }
 
 .generator-tool {
@@ -446,7 +446,7 @@ async function generate() {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 3.25rem;
+  min-height: 2.5rem;
   padding: 0.55rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -483,9 +483,9 @@ async function generate() {
 
 .generator-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(17rem, 25rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1rem;
+  gap: 0.7rem;
 }
 
 .generator-panel {
@@ -497,7 +497,7 @@ async function generate() {
 
 .generator-panel-header,
 .generator-panel-body {
-  padding: clamp(1rem, 2.4vw, 1.5rem);
+  padding: 0.7rem 0.85rem;
 }
 
 .generator-panel-header {
@@ -513,7 +513,7 @@ async function generate() {
 .generator-fields,
 .generator-result {
   display: grid;
-  gap: 1rem;
+  gap: 0.7rem;
 }
 
 .settings-panel :deep(.field-label),
@@ -606,7 +606,7 @@ fieldset {
 
 .generator-empty {
   display: grid;
-  min-height: 14rem;
+  min-height: 5rem;
   place-content: center;
   justify-items: center;
   gap: 0.8rem;
@@ -698,7 +698,7 @@ fieldset {
   font-size: 0.9rem;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 750px) {
   .generator-picker {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -710,7 +710,7 @@ fieldset {
   }
 
   .generator-empty {
-    min-height: 8rem;
+    min-height: 4rem;
   }
 }
 
