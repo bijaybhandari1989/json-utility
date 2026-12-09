@@ -13,8 +13,8 @@ const canCopy = computed(
   () => hasInput.value && !formatted.value.error && formatted.value.text.length > 0,
 )
 
-const showTree = computed(
-  () => hasInput.value && !formatted.value.error && formatted.value.data !== null,
+const hasOutput = computed(
+  () => hasInput.value && !formatted.value.error,
 )
 
 function loadSample() {
@@ -88,7 +88,7 @@ function clearAll() {
           <p v-else-if="formatted.error" class="error-text">
             {{ formatted.error }}
           </p>
-          <template v-else-if="showTree">
+          <template v-else-if="hasOutput">
             <pre
               v-if="formatted.option.showMinifiedPreview"
               class="json-minified-preview"
@@ -98,6 +98,7 @@ function clearAll() {
               class="json-formatted-preview"
             >{{ formatted.text }}</pre>
             <CollapsibleJsonViewer
+              v-if="formatted.data !== null"
               :key="style"
               :data="formatted.data"
               :collapse-default="formatted.option.collapse"

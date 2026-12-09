@@ -19,6 +19,7 @@ const props = withDefaults(
 )
 
 const fileInput = ref<HTMLInputElement | null>(null)
+const hintId = useId()
 
 const keyFamily = computed(() => getJwtKeyFamily(props.algorithm))
 
@@ -112,11 +113,13 @@ function openFilePicker() {
       <textarea
         v-model="keyMaterial"
         class="key-textarea"
+        :aria-label="mode === 'verify' ? 'Verification key material' : 'Signing key material'"
+        :aria-describedby="hintId"
         :placeholder="placeholder"
         spellcheck="false"
         rows="5"
       />
-      <p class="hint-text">
+      <p :id="hintId" class="hint-text">
         {{ mode === 'verify' ? verifyHint : signHint }}
       </p>
     </div>
@@ -145,7 +148,7 @@ function openFilePicker() {
 }
 
 .field-select {
-  padding: 0.35rem 0.5rem;
+  padding: 0.4rem 2rem 0.4rem 0.65rem;
   min-width: 8rem;
 }
 
@@ -154,5 +157,9 @@ function openFilePicker() {
   padding: 0.65rem;
   font-size: 0.78rem;
   line-height: 1.4;
+}
+
+.key-body .hint-text {
+  margin: 0;
 }
 </style>

@@ -698,7 +698,7 @@ fieldset {
   font-size: 0.9rem;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 1180px) {
   .generator-picker {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

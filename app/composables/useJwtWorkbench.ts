@@ -282,7 +282,6 @@ function createWorkbench() {
   }
 
   function loadSample() {
-    activeTab.value = 'decode'
     applyAlgorithmSample(algorithm.value)
   }
 

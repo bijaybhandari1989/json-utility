@@ -69,6 +69,14 @@ function setPayloadError(message: string) {
       {{ globalError }}
     </div>
 
+    <KeyInputPanel
+      v-model:key-material="keyMaterial"
+      v-model:key-format="keyFormat"
+      v-model:key-role="keyRole"
+      :algorithm="algorithm"
+      mode="verify"
+    />
+
     <div class="grid-payload-split">
       <HeaderPayloadDecodedPanel
         v-model="headerText"
@@ -84,13 +92,5 @@ function setPayloadError(message: string) {
         @validation-error="setPayloadError"
       />
     </div>
-
-    <KeyInputPanel
-      v-model:key-material="keyMaterial"
-      v-model:key-format="keyFormat"
-      v-model:key-role="keyRole"
-      :algorithm="algorithm"
-      mode="verify"
-    />
   </div>
 </template>
