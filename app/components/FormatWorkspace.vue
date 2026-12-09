@@ -27,26 +27,20 @@ function clearAll() {
 </script>
 
 <template>
-  <div class="format-workspace">
-    <div class="toolbar">
-      <button type="button" class="btn btn-ghost btn-sm" @click="loadSample">
-        Load sample
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" @click="clearAll">
-        Clear
-      </button>
-    </div>
+  <div class="format-workspace tool-workspace">
+    <ToolWorkspaceHeading title="Format JSON" description="Format or minify JSON and explore it in an interactive tree.">
+      <button type="button" class="btn" @click="loadSample">Load sample</button>
+      <button type="button" class="btn btn-ghost" @click="clearAll">Clear</button>
+    </ToolWorkspaceHeading>
 
     <div class="grid-format-split">
       <section class="card">
         <div class="card-header">
-          <span class="card-title">JSON input</span>
+          <label class="card-title" for="format-json-input">JSON input</label>
         </div>
         <div class="card-body">
-          <p class="hint-text format-hint">
-            Paste any JSON — pick a format style to update the tree and copy text.
-          </p>
           <textarea
+            id="format-json-input"
             v-model="jsonInput"
             class="json-editor format-input"
             placeholder='{"key": "value"}'
@@ -56,17 +50,16 @@ function clearAll() {
         </div>
       </section>
 
-      <section class="card format-output-card">
+      <section class="card format-output-card tool-output">
         <div class="card-header">
-          <span class="card-title">Formatted output</span>
+          <h3 class="card-title">Formatted output</h3>
           <div class="card-actions format-output-actions">
             <div class="format-style-control">
-              <span id="format-style-label" class="format-style-label">Format style</span>
+              <label for="format-style" class="format-style-label">Style</label>
               <select
                 id="format-style"
                 v-model="style"
                 class="field-select format-style-select"
-                aria-labelledby="format-style-label"
               >
                 <option
                   v-for="option in JSON_FORMAT_OPTIONS"
@@ -79,7 +72,8 @@ function clearAll() {
             </div>
             <CopyButton
               :text="formatted.text"
-              label="Copy"
+              label="Copy JSON"
+              class="tool-copy"
               :disabled="!canCopy"
             />
           </div>
@@ -117,10 +111,6 @@ function clearAll() {
 </template>
 
 <style scoped>
-.format-hint {
-  margin: 0 0 0.75rem;
-}
-
 .format-input {
   min-height: 12rem;
 }
@@ -139,10 +129,6 @@ function clearAll() {
   }
 }
 
-.format-output-actions {
-  flex-shrink: 0;
-}
-
 .format-style-control {
   display: flex;
   align-items: center;
@@ -157,8 +143,8 @@ function clearAll() {
 }
 
 .format-style-select {
-  min-width: 12.5rem;
-  max-width: min(18rem, 42vw);
+  min-width: 0;
+  max-width: min(15rem, 55vw);
 }
 
 .format-style-hint {

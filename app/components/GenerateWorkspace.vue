@@ -177,20 +177,19 @@ async function generate() {
 </script>
 
 <template>
-  <section aria-labelledby="generator-title" class="generator">
-    <header class="generator-intro">
-      <div>
-        <h2 id="generator-title">Password & key generator</h2>
-        <p>Generate passwords, keys, and tokens with browser cryptography.</p>
-      </div>
-      <p class="generator-local">
+  <section aria-label="Password and key generator" class="generator">
+    <ToolWorkspaceHeading
+      title="Password & key generator"
+      description="Generate passwords, keys, and tokens with browser cryptography."
+    >
+      <span class="generator-local">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
           <rect x="5" y="10" width="14" height="10" rx="2" />
           <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2" stroke-linecap="round" />
         </svg>
         Runs locally
-      </p>
-    </header>
+      </span>
+    </ToolWorkspaceHeading>
 
     <div class="generator-picker" role="group" aria-label="Generator type">
       <button
@@ -338,7 +337,7 @@ async function generate() {
               <p class="hint-text">Generation sets the issued-at, expiration, and token ID claims (iat, exp, jti).</p>
             </template>
 
-            <button type="submit" class="btn generator-submit" :disabled="busy">
+            <button type="submit" class="btn tool-primary generator-submit" :disabled="busy">
               {{ busy ? 'Generating…' : 'Generate' }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 12h15m-6-6 6 6-6 6" />
@@ -349,7 +348,7 @@ async function generate() {
         </form>
       </div>
 
-      <section class="generator-panel result-panel" aria-labelledby="generator-output" :aria-busy="busy">
+      <section class="generator-panel tool-output result-panel" aria-labelledby="generator-output" :aria-busy="busy">
         <div class="generator-panel-header result-panel-header">
           <h3 id="generator-output">Generated output</h3>
           <div v-if="results.length" class="card-actions">
@@ -358,7 +357,7 @@ async function generate() {
               :key="copyTarget.result.value"
               :text="copyTarget.result.value"
               :label="copyTarget.label"
-              class="generator-copy generator-copy-primary"
+              class="generator-copy tool-copy"
             />
             <button type="button" class="btn btn-sm btn-ghost" @click="results = []">Clear</button>
           </div>
@@ -410,49 +409,21 @@ async function generate() {
 </template>
 
 <style scoped>
-.generator {
-  --generator-accent: #087565;
-  --generator-tint: #e3f5ef;
-}
-
-.dark .generator {
-  --generator-accent: #78dec4;
-  --generator-tint: #173b38;
-}
-
-.generator-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+.generator > .tool-heading {
   margin-bottom: 1.15rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: radial-gradient(ellipse at top right, var(--generator-tint), transparent 72%), var(--surface);
 }
 
-.generator-intro h2 {
-  margin: 0;
-  font-size: clamp(1.55rem, 3.5vw, 2.5rem);
-  line-height: 1.12;
-  letter-spacing: -0.05em;
-}
-
-.generator-intro p,
 .generator-panel-header p {
   margin: 0.45rem 0 0;
   color: var(--text-muted);
   font-size: 0.9rem;
 }
 
-.generator-intro .generator-local {
+.generator-local {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0;
-  color: var(--generator-accent);
+  color: var(--tool-accent);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -494,14 +465,14 @@ async function generate() {
 
 .generator-tool:hover:not(:disabled),
 .generator [aria-pressed='true'] {
-  border-color: var(--generator-accent);
-  background: var(--generator-tint);
-  color: var(--generator-accent);
+  border-color: var(--tool-accent);
+  background: var(--tool-tint);
+  color: var(--tool-accent);
 }
 
 .generator-tool:focus-visible,
 .generator-submit:focus-visible {
-  outline: 2px solid var(--generator-accent);
+  outline: 2px solid var(--tool-accent);
   outline-offset: 3px;
 }
 
@@ -553,7 +524,7 @@ async function generate() {
 }
 
 .settings-panel :deep(input[type='range']) {
-  accent-color: var(--generator-accent);
+  accent-color: var(--tool-accent);
 }
 
 fieldset {
@@ -590,12 +561,12 @@ fieldset {
 }
 
 .generator-options label:has(input:checked) {
-  border-color: color-mix(in srgb, var(--generator-accent) 35%, var(--border));
-  background: var(--generator-tint);
+  border-color: color-mix(in srgb, var(--tool-accent) 35%, var(--border));
+  background: var(--tool-tint);
 }
 
 .generator input[type='checkbox'] {
-  accent-color: var(--generator-accent);
+  accent-color: var(--tool-accent);
 }
 
 .credential-field {
@@ -622,35 +593,6 @@ fieldset {
   justify-content: space-between;
   min-height: 2.85rem;
   margin-top: 0.25rem;
-  border-color: transparent;
-  background: #087565;
-  color: white;
-  font-weight: 650;
-}
-
-.generator-submit:hover:not(:disabled) {
-  border-color: transparent;
-  background: #095c50;
-  color: white;
-}
-
-.result-panel {
-  --border: #29423e;
-  --border-strong: #49625a;
-  --surface: #142b27;
-  --surface-2: #213c36;
-  --surface-3: #34524a;
-  --editor-bg: #10231f;
-  --editor-fg: #dcf9ef;
-  --text: #e5f5ef;
-  --text-muted: #a7c3b8;
-  --accent: #94efd3;
-  --accent-soft: #244e44;
-  --success: #8ee3b5;
-  --success-soft: #214c3a;
-  --warning: #f5ca75;
-  --danger: #ffa298;
-  color: var(--text);
 }
 
 .result-panel-header,
@@ -693,19 +635,6 @@ fieldset {
 
 .generator-copy {
   min-height: 2.4rem;
-}
-
-.generator-copy-primary:not(.copy-btn--copied):not(:disabled) {
-  border-color: #9de8d2;
-  background: #9de8d2;
-  color: #132d27;
-  font-weight: 650;
-}
-
-.generator-copy-primary:not(.copy-btn--copied):not(:disabled):hover {
-  border-color: #c4f6e7;
-  background: #c4f6e7;
-  color: #132d27;
 }
 
 .password-strength {

@@ -13,6 +13,8 @@
   --text-muted: #64748b;
   --text-subtle: #94a3b8;
   --accent: #4f46e5;
+  --tool-accent: #087565;
+  --tool-tint: #e3f5ef;
   --accent-hover: #4338ca;
   --accent-soft: #eef2ff;
   --success: #10b981;
@@ -50,6 +52,8 @@
   --text-muted: #94a3b8;
   --text-subtle: #64748b;
   --accent: #818cf8;
+  --tool-accent: #78dec4;
+  --tool-tint: #173b38;
   --accent-hover: #a5b4fc;
   --accent-soft: rgba(99, 102, 241, 0.15);
   --success: #34d399;
@@ -465,8 +469,8 @@ textarea.field-input:focus {
     align-items: start;
   }
 
-  .decode-workspace > .toolbar,
-  .encode-workspace > .toolbar,
+  .decode-workspace > .tool-heading,
+  .encode-workspace > .tool-heading,
   .decode-workspace > .decode-token-card,
   .encode-workspace > .encode-output-card,
   .decode-workspace > .alert,
@@ -514,7 +518,6 @@ textarea.field-input:focus {
 @media (min-width: 960px) {
   .grid-format-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    min-height: calc(100vh - 11rem);
   }
 
   .format-workspace .grid-format-split > .card {
@@ -544,10 +547,6 @@ textarea.field-input:focus {
 }
 
 @media (min-width: 1440px) {
-  .grid-format-split {
-    min-height: calc(100vh - 10rem);
-  }
-
   .format-workspace .format-input,
   .format-workspace .json-tree-scroll {
     min-height: 32rem;
@@ -638,4 +637,145 @@ textarea.key-textarea::placeholder,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
+}
+
+
+/* ——— Tool workspaces ——— */
+.tab-btn.active {
+  color: var(--tool-accent);
+}
+
+.tab-btn.active svg {
+  color: inherit;
+}
+
+.tab-btn.active::after {
+  background: var(--tool-accent);
+}
+
+.tool-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(ellipse at top right, var(--tool-tint), transparent 72%), var(--surface);
+}
+
+.tool-heading h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3.5vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.05em;
+}
+
+.tool-heading p {
+  margin: 0.45rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.tool-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.tool-workspace .card {
+  box-shadow: none;
+}
+
+.tool-workspace .card-header {
+  flex-wrap: wrap;
+  padding: 0.85rem clamp(1rem, 2.4vw, 1.5rem);
+  background: var(--surface);
+}
+
+.tool-workspace .card-body {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+}
+
+.tool-workspace .card-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.tool-workspace .field-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.btn.tool-primary {
+  min-height: 2.55rem;
+  border-color: transparent;
+  background: #087565;
+  color: #fff;
+  font-weight: 650;
+}
+
+.btn.tool-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: #095c50;
+  color: #fff;
+}
+
+.tool-output {
+  --border: #29423e;
+  --border-strong: #49625a;
+  --surface: #142b27;
+  --surface-2: #213c36;
+  --surface-3: #34524a;
+  --bg-elevated: #10231f;
+  --editor-bg: #10231f;
+  --editor-fg: #dcf9ef;
+  --text: #e5f5ef;
+  --text-muted: #a7c3b8;
+  --text-subtle: #91a99f;
+  --accent: #94efd3;
+  --accent-soft: #244e44;
+  --success: #8ee3b5;
+  --success-soft: #214c3a;
+  --warning: #f5ca75;
+  --danger: #ffa298;
+  --danger-soft: #49312d;
+  --jwt-header: #fda4b5;
+  --jwt-payload: #d1b6ff;
+  --jwt-signature: #76e5d0;
+  color: var(--text);
+  color-scheme: dark;
+}
+
+.tool-output .field-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%23a7c3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.tool-output .tool-copy:not(.copy-btn--copied):not(:disabled) {
+  border-color: #9de8d2;
+  background: #9de8d2;
+  color: #132d27;
+  font-weight: 650;
+}
+
+.tool-output .tool-copy:not(.copy-btn--copied):not(:disabled):hover {
+  border-color: #c4f6e7;
+  background: #c4f6e7;
+  color: #132d27;
+}
+
+@media (max-width: 600px) {
+  .tool-workspace .card-header > .card-actions {
+    width: 100%;
+  }
+
+  .tool-workspace .card-actions .field-label {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
 }

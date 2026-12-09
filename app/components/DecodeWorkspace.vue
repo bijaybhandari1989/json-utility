@@ -34,31 +34,25 @@ function setPayloadError(message: string) {
 </script>
 
 <template>
-  <div class="decode-workspace">
-    <div class="toolbar">
-      <button type="button" class="btn btn-ghost btn-sm" @click="loadSample">
-        Load sample
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" @click="clearAll">
-        Clear
-      </button>
-      <span class="toolbar-spacer" />
-      <label class="field-label inline">
-        Algorithm
-        <AlgorithmSelect v-model="algorithm" />
-      </label>
-    </div>
+  <div class="decode-workspace tool-workspace">
+    <ToolWorkspaceHeading title="Decode JWT" description="Inspect a token’s header and claims, or verify its signature with a key.">
+      <button type="button" class="btn" @click="loadSample">Load sample</button>
+      <button type="button" class="btn btn-ghost" @click="clearAll">Clear</button>
+    </ToolWorkspaceHeading>
 
     <section class="card decode-token-card">
       <div class="card-header">
-        <span class="card-title">Paste JWT</span>
-        <CopyButton :text="token" label="Copy" />
+        <h3 class="card-title">Token input</h3>
+        <div class="card-actions">
+          <label class="field-label inline">
+            Algorithm
+            <AlgorithmSelect v-model="algorithm" />
+          </label>
+          <CopyButton :text="token" label="Copy token" />
+        </div>
       </div>
       <div class="card-body">
-        <p class="hint-text decode-hint">
-          Paste a signed JWT to decode. The signature appears as the third (teal) segment. Use Encode to edit and re-sign.
-        </p>
-        <JwtTokenInput v-model="token" />
+        <JwtTokenInput v-model="token" label="JWT to decode" />
         <JwtStatusPanel
           :visible="showJwtStatus"
           :jwt-valid="jwtValid"
@@ -71,7 +65,7 @@ function setPayloadError(message: string) {
       </div>
     </section>
 
-    <div v-if="globalError" class="alert alert-error">
+    <div v-if="globalError" class="alert alert-error" role="alert">
       {{ globalError }}
     </div>
 
@@ -100,9 +94,3 @@ function setPayloadError(message: string) {
     />
   </div>
 </template>
-
-<style scoped>
-.decode-hint {
-  margin: 0 0 0.75rem;
-}
-</style>

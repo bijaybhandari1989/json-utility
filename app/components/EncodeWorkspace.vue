@@ -35,39 +35,31 @@ function setPayloadError(message: string) {
 </script>
 
 <template>
-  <div class="encode-workspace">
-    <div class="toolbar">
-      <label class="field-label inline">
-        Algorithm
-        <AlgorithmSelect v-model="algorithm" />
-      </label>
-      <button type="button" class="btn btn-ghost btn-sm" @click="loadSample">
-        Sample
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" @click="clearAll">
-        Clear
-      </button>
-      <span class="toolbar-spacer" />
-      <button
-        type="button"
-        class="btn btn-primary"
-        :disabled="isSyncing"
-        @click="generateJwt"
-      >
+  <div class="encode-workspace tool-workspace">
+    <ToolWorkspaceHeading title="Encode JWT" description="Edit the header and claims, then sign the token with your key.">
+      <button type="button" class="btn" @click="loadSample">Load sample</button>
+      <button type="button" class="btn btn-ghost" @click="clearAll">Clear</button>
+      <button type="button" class="btn tool-primary" :disabled="isSyncing" @click="generateJwt">
         {{ isSyncing ? 'Signing…' : 'Generate JWT' }}
       </button>
-    </div>
+    </ToolWorkspaceHeading>
 
-    <section class="card encode-output-card">
+    <section class="card encode-output-card tool-output">
       <div class="card-header">
-        <span class="card-title">Signed JWT</span>
-        <CopyButton :text="token" label="Copy" />
+        <h3 class="card-title">Signed JWT</h3>
+        <div class="card-actions">
+          <label class="field-label inline">
+            Algorithm
+            <AlgorithmSelect v-model="algorithm" />
+          </label>
+          <CopyButton :text="token" label="Copy JWT" class="tool-copy" />
+        </div>
       </div>
       <div class="card-body">
         <p class="hint-text encode-output-hint">
-          Regenerates when you edit header or payload. Key changes only re-verify.
+          Header and payload edits update the token automatically. After changing the key, select Generate JWT to sign again.
         </p>
-        <JwtTokenInput v-model="token" />
+        <JwtTokenInput v-model="token" label="Signed JWT" placeholder="Your signed JWT appears here" />
         <JwtStatusPanel
           :visible="showJwtStatus"
           :jwt-valid="jwtValid"
@@ -77,7 +69,7 @@ function setPayloadError(message: string) {
       </div>
     </section>
 
-    <div v-if="globalError" class="alert alert-error">
+    <div v-if="globalError" class="alert alert-error" role="alert">
       {{ globalError }}
     </div>
 

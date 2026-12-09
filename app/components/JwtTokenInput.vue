@@ -2,6 +2,11 @@
 import { renderColoredJwtHtml } from '~/utils/jwtSegments'
 import { asJwtString } from '~/utils/string'
 
+defineProps<{
+  label: string
+  placeholder?: string
+}>()
+
 const model = defineModel<string>({ required: true })
 
 const tokenText = computed({
@@ -30,7 +35,8 @@ const coloredHtml = computed(() => renderColoredJwtHtml(tokenText.value))
       <textarea
         v-model="tokenText"
         class="jwt-textarea-overlay"
-        placeholder="Paste a JWT here — it decodes automatically"
+        :aria-label="label"
+        :placeholder="placeholder ?? 'Paste a JWT to decode it automatically'"
         spellcheck="false"
         rows="6"
       />
