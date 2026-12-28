@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { exportPKCS8, exportSPKI, generateKeyPair, SignJWT } from 'jose'
+import { SignJWT } from 'jose'
+import { createPair, pairTypes, type GeneratedValue, type PairFormat, type PairType } from '~/utils/keyExports'
+import { apiKey, deriveKey, digest, shaSizes, totpSecret } from '~/utils/extraGenerators'
 import { parseJsonObject } from '~/composables/useJwt'
 import {
   encodeRandomBytes,
@@ -16,9 +18,16 @@ const generators = [
   { id: 'secret', label: 'Key or token', description: 'Generate random bytes for shared secrets, API tokens, and encryption keys.', icon: 'M14 10a4 4 0 1 0-4 4h2v3h3v3h4v-4l-5-6Z' },
   { id: 'sha', label: 'SHA', description: 'Generate a random HMAC signing key or hash UTF-8 text.', icon: 'M4 9h16M4 15h16M10 4 7 20M17 4l-3 16' },
   { id: 'credentials', label: 'Credential pair', description: 'Generate an ID and a secret with separate sizes, encodings, and prefixes.', icon: 'M4 7h16v11H4zM8 11h2m-2 3h3m3-2h3' },
-  { id: 'keypair', label: 'Key pair', description: 'Export a private PKCS#8 key and a public SPKI key in PEM format.', icon: 'M7 13a4 4 0 1 1 3.5-2L15 16v3h-3l-1-1m4-10a3 3 0 1 1 2 3l3 3' },
+  { id: 'keypair', label: 'Key pair', description: 'Export a key pair or a public JSON Web Key Set.', icon: 'M7 13a4 4 0 1 1 3.5-2L15 16v3h-3l-1-1m4-10a3 3 0 1 1 2 3l3 3' },
   { id: 'jwt', label: 'Signed JWT', description: 'Sign a JSON payload with a fresh HMAC secret and get both values.', icon: 'M8 5H6a2 2 0 0 0-2 2v3l-2 2 2 2v3a2 2 0 0 0 2 2h2m8-14h2a2 2 0 0 1 2 2v3l2 2-2 2v3a2 2 0 0 1-2 2h-2' },
   { id: 'uuid', label: 'UUID', description: 'Generate a random version 4 UUID.', icon: 'M5 9h14M5 15h14M10 5 8 19m8-14-2 14' },
+  { id: 'aes', label: 'AES', description: 'Generate a random AES encryption key.', icon: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3' },
+  { id: 'chacha', label: 'ChaCha20', description: 'Generate a 256-bit ChaCha20 key.', icon: 'M3 7q5-5 9 0t9 0M3 12q5-5 9 0t9 0M3 17q5-5 9 0t9 0' },
+  { id: 'api', label: 'API key', description: 'Hash the full API key including its prefix. Store the hash for verification.', icon: 'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16' },
+  { id: 'ssh', label: 'SSH', description: 'Generate an Ed25519 OpenSSH key pair and SHA-256 fingerprint.', icon: 'M3 5h18v14H3zM6 9l3 3-3 3m6 0h5' },
+  { id: 'totp', label: 'TOTP', description: 'Create a secret and setup URI for 6-digit codes with a 30-second period. Keep both private.', icon: 'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2' },
+  { id: 'derive', label: 'Derive key', description: 'Derive a 256-bit key from a password. Save the salt and method to reproduce it.', icon: 'M4 4h16l-6 9v6l-4 2v-8z' },
+  { id: 'recovery', label: 'Recovery codes', description: 'Generate random backup codes. Your application must register and invalidate each code after use.', icon: 'M4 4h16v16H4zM8 9h8M8 15h8' },
 ] as const
 
 const active = ref<typeof generators[number]['id']>('password')
@@ -28,7 +37,20 @@ const selectedGroups = ref<PasswordGroup[]>(passwordGroups.map(group => group.id
 const excludeSimilar = ref(false)
 const byteCount = ref(32)
 const encoding = ref<RandomEncoding>('base64url')
-const shaSizes = { 'SHA-256': 32, 'SHA-384': 48, 'SHA-512': 64 } as const
+const aesBits = ref(256)
+const prefix = ref('sk_')
+const issuer = ref('')
+const account = ref('')
+const method = ref<'Argon2id' | 'PBKDF2'>('Argon2id')
+const password = ref('')
+const salt = ref('')
+const count = ref(1)
+const hexUnits = ref(false)
+const useCharacters = computed(() => encoding.value === 'hex' && hexUnits.value)
+const requestedSize = computed({
+  get: () => useCharacters.value ? byteCount.value * 2 : byteCount.value,
+  set: size => { byteCount.value = useCharacters.value ? size / 2 : size },
+})
 const shaAlgorithm = ref<keyof typeof shaSizes>('SHA-256')
 const shaMode = ref<'key' | 'hash'>('key')
 const shaText = ref('')
@@ -55,16 +77,21 @@ const credentialFields = reactive<[CredentialField, CredentialField]>([
 ])
 const credentialOutput = ref<'json' | 'env'>('json')
 const encodingOptions = { base64url: 'Base64url', base64: 'Base64', hex: 'Hex' } as const
-const keyAlgorithm = ref<'RS256' | 'ES256' | 'EdDSA'>('ES256')
+const keyAlgorithm = ref<PairType>('ES256')
+const pairFormat = ref<PairFormat>('PEM')
+const passphrase = ref('')
+const protect = ref(false)
+const canProtect = computed(() => ['PEM', 'DER'].includes(pairFormat.value))
 const rsaBits = ref(2048)
 const jwtAlgorithms = { HS256: 32, HS384: 48, HS512: 64 } as const
 const jwtAlgorithm = ref<keyof typeof jwtAlgorithms>('HS256')
 const jwtBytes = ref(32)
 const jwtLifetime = ref(3600)
 const payload = ref('{\n  "sub": "example-user"\n}')
-const results = ref<{ label: string, value: string, entropy?: number }[]>([])
+const results = ref<GeneratedValue[]>([])
 const strengthLevels = ['Weak', 'Fair', 'Strong', 'Very strong'] as const
 const passwordStrength = computed(() => {
+  if (count.value > 1) return null
   const entropy = results.value[0]?.entropy
   if (entropy === undefined) return null
   const level = entropy < 50 ? 1 : entropy < 70 ? 2 : entropy < 100 ? 3 : 4
@@ -80,7 +107,25 @@ const copyTarget = computed(() => {
 const busy = ref(false)
 const error = ref('')
 
-watch([active, byteCount, encoding, shaAlgorithm, shaMode, shaText, shaEncoding], () => {
+watch(useCharacters, enabled => {
+  if (!enabled && !Number.isInteger(byteCount.value)) byteCount.value = Math.ceil(byteCount.value)
+})
+
+watch(shaMode, () => { count.value = 1 })
+
+watch(active, id => {
+  count.value = id === 'recovery' ? 10 : 1
+  password.value = ''
+  protect.value = false
+  passphrase.value = ''
+})
+
+watch([protect, canProtect], () => {
+  if (!canProtect.value) protect.value = false
+  if (!protect.value) passphrase.value = ''
+})
+
+watch([active, count, pairFormat, keyAlgorithm, rsaBits, protect, passphrase, aesBits, prefix, issuer, account, method, password, salt, byteCount, encoding, shaAlgorithm, shaMode, shaText, shaEncoding], () => {
   results.value = []
   error.value = ''
 })
@@ -131,73 +176,96 @@ async function generate() {
   error.value = ''
 
   try {
-    switch (active.value) {
-      case 'password': {
-        const value = randomPassword(passwordLength.value, selectedGroups.value, excludeSimilar.value)
-        const entropy = passwordEntropy(value.length, selectedGroups.value, excludeSimilar.value)
-        results.value = [{ label: 'Password', value, entropy }]
-        break
+    const batch: GeneratedValue[] = []
+    for (let i = 1; i <= count.value; i++) {
+      for (const result of await generateOne()) {
+        if (count.value > 1) {
+          result.label = `${i}. ${result.label}`
+          if (result.filename) result.filename = `${i}-${result.filename}`
+        }
+        batch.push(result)
       }
-      case 'secret':
-        results.value = [{ label: 'Key or token', value: encodeRandomBytes(randomBytes(byteCount.value), encoding.value) }]
-        break
-      case 'sha': {
-        const algorithm = shaAlgorithm.value
-        const isKey = shaMode.value === 'key'
-        const bytes = isKey
-          ? randomBytes(shaSizes[algorithm])
-          : new TextEncoder().encode(shaText.value)
-        const digest = new Uint8Array(await crypto.subtle.digest(algorithm, bytes))
-        const hash = encodeRandomBytes(digest, shaEncoding.value)
-        results.value = isKey
-          ? [
-              { label: `HMAC-${algorithm} key`, value: encodeRandomBytes(bytes, shaEncoding.value) },
-              { label: `Key hash (${algorithm})`, value: hash },
-            ]
-          : [{ label: `${algorithm} hash`, value: hash }]
-        break
-      }
-      case 'credentials':
-        results.value = generateCredentials()
-        break
-      case 'keypair': {
-        const algorithm = keyAlgorithm.value
-        const { publicKey, privateKey } = await generateKeyPair(algorithm, {
-          extractable: true,
-          modulusLength: algorithm === 'RS256' ? rsaBits.value : undefined,
-        })
-        const [publicPem, privatePem] = await Promise.all([exportSPKI(publicKey), exportPKCS8(privateKey)])
-        results.value = [
-          { label: 'Public key (SPKI PEM)', value: publicPem },
-          { label: 'Private key (PKCS#8 PEM)', value: privatePem },
-        ]
-        break
-      }
-      case 'jwt': {
-        const algorithm = jwtAlgorithm.value
-        const claims = parseJsonObject(payload.value, 'Payload')
-        const secret = randomBytes(jwtBytes.value, jwtAlgorithms[algorithm])
-        const now = Math.floor(Date.now() / 1000)
-        const token = await new SignJWT(claims)
-          .setProtectedHeader({ alg: algorithm, typ: 'JWT' })
-          .setIssuedAt(now)
-          .setExpirationTime(now + jwtLifetime.value)
-          .setJti(crypto.randomUUID())
-          .sign(secret)
-        results.value = [
-          { label: 'Signed JWT', value: token },
-          { label: 'Signing secret (Base64)', value: encodeRandomBytes(secret, 'base64') },
-        ]
-        break
-      }
-      case 'uuid':
-        results.value = [{ label: 'UUID v4', value: crypto.randomUUID() }]
-        break
     }
+    results.value = batch
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Could not generate a value.'
   } finally {
     busy.value = false
+  }
+}
+
+function download(result: GeneratedValue) {
+  const data = result.binary ? Uint8Array.from(atob(result.value), c => c.charCodeAt(0)) : result.value
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = result.filename!
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function generateOne(): Promise<GeneratedValue[]> {
+  switch (active.value) {
+    case 'aes':
+    case 'chacha': {
+      const bits = active.value === 'aes' ? aesBits.value : 256
+      const label = active.value === 'aes' ? `AES-${bits}` : 'ChaCha20'
+      return [{ label: label + ' key', value: encodeRandomBytes(randomBytes(bits / 8), encoding.value) }]
+    }
+    case 'api':
+      return apiKey(prefix.value)
+    case 'ssh':
+      return createPair('EdDSA', 256, 'OpenSSH', '')
+    case 'totp':
+      return totpSecret(issuer.value, account.value)
+    case 'derive':
+      return deriveKey(password.value, method.value, salt.value)
+    case 'recovery':
+      return [{ label: 'Recovery code', value: encodeRandomBytes(randomBytes(12), 'hex').match(/.{6}/g)!.join('-') }]
+    case 'password': {
+      const value = randomPassword(passwordLength.value, selectedGroups.value, excludeSimilar.value)
+      const entropy = passwordEntropy(value.length, selectedGroups.value, excludeSimilar.value)
+      return [{ label: 'Password', value, entropy }]
+    }
+    case 'secret':
+      return [{ label: 'Key or token', value: encodeRandomBytes(randomBytes(byteCount.value), encoding.value) }]
+    case 'sha': {
+      const algorithm = shaAlgorithm.value
+      const isKey = shaMode.value === 'key'
+      const bytes = isKey
+        ? randomBytes(shaSizes[algorithm])
+        : new TextEncoder().encode(shaText.value)
+      const hashBytes = await digest(algorithm, bytes)
+      const hash = encodeRandomBytes(hashBytes, shaEncoding.value)
+      return isKey
+        ? [
+            { label: `HMAC-${algorithm} key`, value: encodeRandomBytes(bytes, shaEncoding.value) },
+            { label: `Key hash (${algorithm})`, value: hash },
+          ]
+        : [{ label: `${algorithm} hash`, value: hash }]
+    }
+    case 'credentials':
+      return generateCredentials()
+    case 'keypair':
+      return createPair(keyAlgorithm.value, rsaBits.value, pairFormat.value, protect.value && canProtect.value ? passphrase.value : '')
+    case 'jwt': {
+      const algorithm = jwtAlgorithm.value
+      const claims = parseJsonObject(payload.value, 'Payload')
+      const secret = randomBytes(jwtBytes.value, jwtAlgorithms[algorithm])
+      const now = Math.floor(Date.now() / 1000)
+      const token = await new SignJWT(claims)
+        .setProtectedHeader({ alg: algorithm, typ: 'JWT' })
+        .setIssuedAt(now)
+        .setExpirationTime(now + jwtLifetime.value)
+        .setJti(crypto.randomUUID())
+        .sign(secret)
+      return [
+        { label: 'Signed JWT', value: token },
+        { label: 'Signing secret (Base64)', value: encodeRandomBytes(secret, 'base64') },
+      ]
+    }
+    case 'uuid':
+      return [{ label: 'UUID v4', value: crypto.randomUUID() }]
   }
 }
 </script>
@@ -288,7 +356,20 @@ async function generate() {
             </template>
 
             <template v-if="active === 'secret'">
-              <GeneratorLengthInput v-model="byteCount" label="Size (bytes)" :min="1" :max="4096" />
+              <label v-if="encoding === 'hex'" class="field-label">
+                Size unit
+                <select v-model="hexUnits" class="field-select">
+                  <option :value="false">Bytes</option>
+                  <option :value="true">Hex characters</option>
+                </select>
+              </label>
+              <GeneratorLengthInput
+                v-model="requestedSize"
+                :label="useCharacters ? 'Size (hex characters)' : 'Size (bytes)'"
+                :min="useCharacters ? 2 : 1"
+                :max="useCharacters ? 8192 : 4096"
+                :step="useCharacters ? 2 : 1"
+              />
               <div class="card-actions" aria-label="Common byte sizes">
                 <button
                   v-for="size in [16, 24, 32, 48, 64]"
@@ -297,7 +378,7 @@ async function generate() {
                   class="btn btn-sm"
                   :aria-pressed="byteCount === size"
                   @click="byteCount = size"
-                >{{ size }} B</button>
+                >{{ useCharacters ? size * 2 + ' chars' : size + ' B' }}</button>
               </div>
               <label class="field-label">
                 Encoding
@@ -360,18 +441,86 @@ async function generate() {
               <label class="field-label">
                 Algorithm
                 <select v-model="keyAlgorithm" class="field-select">
-                  <option value="ES256">ECDSA P-256 (ES256)</option>
-                  <option value="RS256">RSA (RS256)</option>
-                  <option value="EdDSA">Ed25519 (EdDSA)</option>
+                  <option v-for="(label, type) in pairTypes" :key="type" :value="type">{{ label }}</option>
                 </select>
               </label>
-              <label v-if="keyAlgorithm === 'RS256'" class="field-label">
+              <label v-if="keyAlgorithm === 'RS256' || keyAlgorithm === 'OAEP'" class="field-label">
                 RSA modulus (bits)
                 <select v-model.number="rsaBits" class="field-select">
                   <option :value="2048">2048</option>
                   <option :value="3072">3072</option>
                   <option :value="4096">4096</option>
                 </select>
+              </label>
+              <label class="field-label">
+                Export format
+                <select v-model="pairFormat" class="field-select">
+                  <option>PEM</option>
+                  <option>DER</option>
+                  <option>JWK</option>
+                  <option value="JWKS">JWKS + private JWK</option>
+                </select>
+              </label>
+              <p v-if="pairFormat === 'JWKS'" class="hint-text">Publish only jwks.json. Keep the separate private JWK secret.</p>
+              <label v-if="canProtect" class="field-label">
+                <span><input v-model="protect" type="checkbox"> Encrypt private key</span>
+              </label>
+              <label v-if="protect && canProtect" class="field-label">
+                Private key passphrase
+                <input v-model="passphrase" class="field-input" type="password" required autocomplete="new-password">
+              </label>
+            </template>
+
+            <template v-if="active === 'aes' || active === 'chacha'">
+              <label v-if="active === 'aes'" class="field-label">
+                Key size
+                <select v-model.number="aesBits" class="field-select">
+                  <option v-for="bits in [128, 192, 256]" :key="bits" :value="bits">{{ bits }} bits</option>
+                </select>
+              </label>
+              <label class="field-label">
+                Encoding
+                <select v-model="encoding" class="field-select">
+                  <option v-for="(label, format) in encodingOptions" :key="format" :value="format">{{ label }}</option>
+                </select>
+              </label>
+              <p v-if="encoding === 'hex'" class="hint-text">{{ hexLengthHint(active === 'aes' ? aesBits / 8 : 32) }}.</p>
+            </template>
+
+            <label v-if="active === 'api'" class="field-label">
+              API key prefix (optional)
+              <input v-model="prefix" class="field-input" maxlength="32" pattern="[A-Za-z0-9_.\-]*">
+            </label>
+
+            <p v-if="active === 'ssh'" class="hint-text">The private key is unencrypted. Restrict file permissions before use (chmod 600 on Unix).</p>
+
+            <template v-if="active === 'totp'">
+              <label class="field-label">
+                Issuer
+                <input v-model.trim="issuer" class="field-input" required pattern="[^:]*" placeholder="Example">
+              </label>
+              <label class="field-label">
+                Account
+                <input v-model.trim="account" class="field-input" required pattern="[^:]*" placeholder="user@example.com">
+              </label>
+            </template>
+
+            <template v-if="active === 'derive'">
+              <label class="field-label">
+                Method
+                <select v-model="method" class="field-select">
+                  <option>Argon2id</option>
+                  <option>PBKDF2</option>
+                </select>
+              </label>
+              <p class="hint-text">{{ method === 'Argon2id' ? '64 MiB memory, 3 passes, 1 lane' : 'HMAC-SHA-256, 600,000 iterations' }}</p>
+              <label class="field-label">
+                Password
+                <input v-model="password" type="password" class="field-input" required autocomplete="new-password">
+              </label>
+              <label class="field-label">
+                Salt (32 hex characters)
+                <input v-model="salt" class="field-input" pattern="[a-fA-F0-9]{32}" placeholder="Leave blank for a random salt">
               </label>
             </template>
 
@@ -399,6 +548,10 @@ async function generate() {
               <p class="hint-text">Generation sets the issued-at, expiration, and token ID claims (iat, exp, jti).</p>
             </template>
 
+            <label v-if="active !== 'derive' && !(active === 'sha' && shaMode === 'hash')" class="field-label">
+              {{ active === 'recovery' ? 'Number of codes' : 'Batch size' }}
+              <input v-model.number="count" type="number" class="field-input" min="1" :max="active === 'keypair' ? 5 : 100" required>
+            </label>
             <button type="submit" class="btn tool-primary generator-submit" :disabled="busy">
               {{ busy ? 'Generating…' : 'Generate' }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -420,6 +573,11 @@ async function generate() {
               :text="copyTarget.result.value"
               :label="copyTarget.label"
               class="generator-copy tool-copy"
+            />
+            <CopyButton
+              v-if="count > 1 && results.length && active !== 'keypair' && active !== 'ssh'"
+              :text="results.map(item => item.value).join('\n')"
+              label="Copy all"
             />
             <button type="button" class="btn btn-sm btn-ghost" @click="results = []">Clear</button>
           </div>
@@ -444,6 +602,7 @@ async function generate() {
           <div v-for="(result, index) in results" :key="index" class="generator-result">
             <div class="generator-result-header">
               <label class="field-label" :for="`generated-value-${index}`">{{ result.label }}</label>
+              <button v-if="result.filename" type="button" class="btn btn-sm" :aria-label="`Download ${result.label}`" @click="download(result)">Download</button>
               <CopyButton
                 v-if="results.length > 1 && result !== copyTarget?.result"
                 :key="result.value"

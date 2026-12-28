@@ -4,6 +4,7 @@ const props = defineProps<{
   label: string
   min: number
   max: number
+  step?: number
 }>()
 
 const inputId = useId()
@@ -27,6 +28,7 @@ function onSliderInput(event: Event) {
         :value="sliderValue"
         :min="min"
         :max="max"
+        :step="step"
         :aria-label="`Adjust ${label.toLowerCase()}`"
         @input="onSliderInput"
       >
@@ -37,6 +39,7 @@ function onSliderInput(event: Event) {
         type="number"
         :min="min"
         :max="max"
+        :step="step"
         required
       >
     </div>
