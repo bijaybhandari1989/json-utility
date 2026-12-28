@@ -14,6 +14,7 @@ import {
 const generators = [
   { id: 'password', label: 'Password', description: 'Create a password with the character sets you choose.', icon: 'M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm3 4v2m4-2v2m4-2v2' },
   { id: 'secret', label: 'Key or token', description: 'Generate random bytes for shared secrets, API tokens, and encryption keys.', icon: 'M14 10a4 4 0 1 0-4 4h2v3h3v3h4v-4l-5-6Z' },
+  { id: 'sha', label: 'SHA', description: 'Generate a random HMAC signing key or hash UTF-8 text.', icon: 'M4 9h16M4 15h16M10 4 7 20M17 4l-3 16' },
   { id: 'credentials', label: 'Credential pair', description: 'Generate an ID and a secret with separate sizes, encodings, and prefixes.', icon: 'M4 7h16v11H4zM8 11h2m-2 3h3m3-2h3' },
   { id: 'keypair', label: 'Key pair', description: 'Export a private PKCS#8 key and a public SPKI key in PEM format.', icon: 'M7 13a4 4 0 1 1 3.5-2L15 16v3h-3l-1-1m4-10a3 3 0 1 1 2 3l3 3' },
   { id: 'jwt', label: 'Signed JWT', description: 'Sign a JSON payload with a fresh HMAC secret and get both values.', icon: 'M8 5H6a2 2 0 0 0-2 2v3l-2 2 2 2v3a2 2 0 0 0 2 2h2m8-14h2a2 2 0 0 1 2 2v3l2 2-2 2v3a2 2 0 0 1-2 2h-2' },
@@ -27,6 +28,11 @@ const selectedGroups = ref<PasswordGroup[]>(passwordGroups.map(group => group.id
 const excludeSimilar = ref(false)
 const byteCount = ref(32)
 const encoding = ref<RandomEncoding>('base64url')
+const shaSizes = { 'SHA-256': 32, 'SHA-384': 48, 'SHA-512': 64 } as const
+const shaAlgorithm = ref<keyof typeof shaSizes>('SHA-256')
+const shaMode = ref<'key' | 'hash'>('key')
+const shaText = ref('')
+const shaEncoding = ref<RandomEncoding>('hex')
 const credentialPresets = {
   audience: { label: 'Audience ID and secret', idName: 'AudienceId', secretName: 'AudienceSecret' },
   client: { label: 'Client ID and secret', idName: 'ClientId', secretName: 'ClientSecret' },
@@ -74,7 +80,7 @@ const copyTarget = computed(() => {
 const busy = ref(false)
 const error = ref('')
 
-watch(active, () => {
+watch([active, byteCount, encoding, shaAlgorithm, shaMode, shaText, shaEncoding], () => {
   results.value = []
   error.value = ''
 })
@@ -84,6 +90,10 @@ watch(credentialPreset, preset => {
   credentialFields[0].name = idName
   credentialFields[1].name = secretName
 })
+
+function hexLengthHint(bytes: number) {
+  return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'} = ${bytes * 2} hex characters`
+}
 
 function generateCredentials() {
   const [idField, secretField] = credentialFields
@@ -131,6 +141,22 @@ async function generate() {
       case 'secret':
         results.value = [{ label: 'Key or token', value: encodeRandomBytes(randomBytes(byteCount.value), encoding.value) }]
         break
+      case 'sha': {
+        const algorithm = shaAlgorithm.value
+        const isKey = shaMode.value === 'key'
+        const bytes = isKey
+          ? randomBytes(shaSizes[algorithm])
+          : new TextEncoder().encode(shaText.value)
+        const digest = new Uint8Array(await crypto.subtle.digest(algorithm, bytes))
+        const hash = encodeRandomBytes(digest, shaEncoding.value)
+        results.value = isKey
+          ? [
+              { label: `HMAC-${algorithm} key`, value: encodeRandomBytes(bytes, shaEncoding.value) },
+              { label: `Key hash (${algorithm})`, value: hash },
+            ]
+          : [{ label: `${algorithm} hash`, value: hash }]
+        break
+      }
       case 'credentials':
         results.value = generateCredentials()
         break
@@ -231,6 +257,36 @@ async function generate() {
               </label>
             </template>
 
+            <template v-if="active === 'sha'">
+              <label class="field-label">
+                Generate
+                <select v-model="shaMode" class="field-select">
+                  <option value="key">Random HMAC key and key hash</option>
+                  <option value="hash">Text hash</option>
+                </select>
+              </label>
+              <label class="field-label">
+                Algorithm
+                <select v-model="shaAlgorithm" class="field-select">
+                  <option v-for="(size, algorithm) in shaSizes" :key="algorithm" :value="algorithm">{{ algorithm }} ({{ size }} bytes)</option>
+                </select>
+              </label>
+              <p v-if="shaMode === 'key'" class="hint-text">The hash uses the raw key bytes before encoding.</p>
+              <label v-if="shaMode === 'hash'" class="field-label">
+                Text (UTF-8)
+                <textarea v-model="shaText" class="field-input generator-value" rows="5" spellcheck="false" />
+              </label>
+              <label class="field-label">
+                Encoding
+                <select v-model="shaEncoding" class="field-select">
+                  <option v-for="(label, format) in encodingOptions" :key="format" :value="format">{{ label }}</option>
+                </select>
+              </label>
+              <p v-if="shaEncoding === 'hex'" class="hint-text">
+                {{ hexLengthHint(shaSizes[shaAlgorithm]) }}.
+              </p>
+            </template>
+
             <template v-if="active === 'secret'">
               <GeneratorLengthInput v-model="byteCount" label="Size (bytes)" :min="1" :max="4096" />
               <div class="card-actions" aria-label="Common byte sizes">
@@ -249,6 +305,9 @@ async function generate() {
                   <option v-for="(label, format) in encodingOptions" :key="format" :value="format">{{ label }}</option>
                 </select>
               </label>
+              <p v-if="encoding === 'hex' && Number.isInteger(byteCount) && byteCount >= 1 && byteCount <= 4096" class="hint-text">
+                {{ hexLengthHint(byteCount) }}.
+              </p>
             </template>
 
             <template v-if="active === 'credentials'">
@@ -279,6 +338,9 @@ async function generate() {
                     </select>
                   </label>
                 </div>
+                <p v-if="field.encoding === 'hex' && Number.isInteger(field.bytes) && field.bytes >= field.minimum && field.bytes <= 4096" class="hint-text">
+                  {{ hexLengthHint(field.bytes) }} before the prefix.
+                </p>
                 <label class="field-label">
                   Value prefix (optional)
                   <input v-model="field.prefix" class="field-input" pattern="[A-Za-z0-9_:.\-]*" maxlength="32" placeholder="e.g. aud_">
@@ -436,7 +498,7 @@ async function generate() {
 
 .generator-picker {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.55rem;
   margin-bottom: 0.6rem;
 }
